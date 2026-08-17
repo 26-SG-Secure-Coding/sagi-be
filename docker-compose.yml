@@ -1,0 +1,21 @@
+# 한 번에 띄우기:
+#   1) sagi-be 와 sagi-fe 를 같은 폴더 아래에 나란히 클론한다.
+#   2) 이 폴더에서: cp .env.example .env 후 .env 에 Gemini API 키를 넣는다.
+#   3) docker compose up --build
+#   4) 브라우저에서 http://localhost:5173
+# 키가 없어도 뜬다 — AI 설명 없이 룰 기반 결과만 나온다.
+services:
+  backend:
+    build: .
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+    ports:
+      # 컨테이너 내부는 8080. 호스트 8080 충돌을 피해 18080 으로 노출한다 (API 직접 테스트용).
+      - "18080:8080"
+  frontend:
+    build: ../sagi-fe
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"

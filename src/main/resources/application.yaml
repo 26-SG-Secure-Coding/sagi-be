@@ -1,3 +1,23 @@
 spring:
   application:
     name: sagi
+
+server:
+  # 기본 8080. 로컬에서 8080이 이미 점유돼 있으면 PORT 환경변수로 바꾼다.
+  # (프론트 vite proxy 는 8080 고정이므로, 포트를 바꾸면 vite.config.ts 도 같이 바꿔야 한다.)
+  port: ${PORT:8080}
+
+sagi:
+  gemini:
+    # 시크릿은 환경변수로만 주입한다. 절대 이 파일에 값을 쓰지 않는다.
+    # GEMINI_API_KEY 우선, 없으면 GOOGLE_API_KEY (SDK 표준 이름) 순으로 읽는다.
+    api-key: ${GEMINI_API_KEY:${GOOGLE_API_KEY:}}
+    # 무료 티어 일일 쿼터가 모델별 20회 수준으로 작다. 시연 전 쿼터 상태 확인 필수.
+    model: gemini-3.5-flash-lite
+    max-output-tokens: 8192
+    # 시연 중 무한 대기를 막는다. 초과 시 룰 기반 결과로 폴백.
+    timeout-seconds: 60
+
+logging:
+  level:
+    com.sagi: INFO
