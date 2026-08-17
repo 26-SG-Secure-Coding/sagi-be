@@ -8,8 +8,8 @@ services:
   backend:
     build: .
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      # 호스트의 GEMINI_API_KEY 우선, 없으면 GOOGLE_API_KEY. 빈 값이면 룰 기반으로만 동작한다.
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}
     ports:
       # 컨테이너 내부는 8080. 호스트 8080 충돌을 피해 18080 으로 노출한다 (API 직접 테스트용).
       - "18080:8080"
