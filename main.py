@@ -22,6 +22,10 @@ logger = logging.getLogger("rentguard")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20MB — prototype upload cap
 ANALYZE_RATE_LIMIT = os.environ.get("ANALYZE_RATE_LIMIT", "10/minute")
+# Lower variance across repeated calls on the same contract. OpenAI does not guarantee
+# fully deterministic output even at temperature=0, but this makes results far more
+# consistent than the API's default (~1.0) sampling temperature.
+ANALYSIS_TEMPERATURE = float(os.environ.get("ANALYSIS_TEMPERATURE", "0"))
 CORS_ORIGINS = [origin.strip() for origin in os.environ.get("CORS_ORIGINS", "").split(",") if origin.strip()]
 
 api_key = os.environ.get("OPENAI_API_KEY")
@@ -159,6 +163,7 @@ async def analyze_contract(
             instructions=SYSTEM_INSTRUCTION,
             input=[{"role": "user", "content": input_parts}],
             text_format=AnalysisResult,
+            temperature=ANALYSIS_TEMPERATURE,
         )
     except Exception as exc:  # noqa: BLE001 - surface as a clean 502 for the frontend fallback
         logger.error("OpenAI request failed: %s", exc)
