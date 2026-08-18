@@ -1,6 +1,7 @@
 .git
-.gradle
-build
+.venv
+__pycache__
+.pytest_cache
 docs
 *.md
 .env

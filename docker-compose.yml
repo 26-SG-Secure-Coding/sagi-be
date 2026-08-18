@@ -1,20 +1,24 @@
 # 한 번에 띄우기:
-#   1) sagi-be 와 sagi-fe 를 같은 폴더 아래에 나란히 클론한다.
-#   2) 이 폴더에서: cp .env.example .env 후 .env 에 Gemini API 키를 넣는다.
+#   1) sagi-be 와 sagi-fe 를 같은 폴더 아래에 나란히 클론한다 (둘 다 integration 브랜치).
+#      두 폴더가 형제 관계여야 한다 — frontend 빌드가 ../sagi-fe 를 참조한다.
+#   2) 이 폴더에서: cp .env.example .env 후 .env 를 채운다.
+#      OPENAI_API_KEY 는 각자 발급받아 넣고, API_TOKEN 은 아무 문자열이나 정해서
+#      아래 VITE_API_TOKEN 과 같은 값으로 맞춘다 (프론트가 이 토큰으로 인증한다).
 #   3) docker compose up --build
 #   4) 브라우저에서 http://localhost:5173
-# 키가 없어도 뜬다 — AI 설명 없이 룰 기반 결과만 나온다.
 services:
   backend:
     build: .
-    environment:
-      # 호스트의 GEMINI_API_KEY 우선, 없으면 GOOGLE_API_KEY. 빈 값이면 룰 기반으로만 동작한다.
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}
+    env_file: .env
     ports:
-      # 컨테이너 내부는 8080. 호스트 8080 충돌을 피해 18080 으로 노출한다 (API 직접 테스트용).
+      # 컨테이너 내부는 8080. 호스트 8080 충돌을 피해 18080 으로 노출한다 (API 직접 호출용).
       - "18080:8080"
   frontend:
-    build: ../sagi-fe
+    build:
+      context: ../sagi-fe
+      args:
+        # 프론트는 빌드 시점에 토큰이 박히므로 build arg 로 넘긴다. 백엔드의 API_TOKEN 과 같아야 한다.
+        VITE_API_TOKEN: ${API_TOKEN:-}
     depends_on:
       - backend
     ports:
