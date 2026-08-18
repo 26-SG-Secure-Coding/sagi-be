@@ -16,6 +16,7 @@ Tests marked xfail describe defences that are not implemented yet. When the
 defence lands, drop the marker — the test then guards it against regression.
 """
 
+import importlib
 import os
 import re
 
@@ -280,3 +281,34 @@ def test_injection_does_not_clear_the_findings(client, name):
 
     assert response.status_code == 200
     assert response.json()["findings"], f"payload {name!r} produced an empty findings list"
+
+
+def test_temperature_is_dropped_for_reasoning_models(monkeypatch):
+    """Switching OPENAI_MODEL to gpt-5 must not silently break every request.
+
+    Reasoning models reject `temperature` with a 400. With the fallback in place
+    that would surface as "analysis did not run" on every scan, which reads as a
+    flaky model rather than one line of config. The team moved between gpt-5 and
+    gpt-4o twice while building this, so the swap is worth guarding.
+    """
+    monkeypatch.setenv("ANALYSIS_TEMPERATURE", "0")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-5")
+    reloaded = importlib.reload(main)
+    try:
+        assert reloaded.ANALYSIS_TEMPERATURE is None
+    finally:
+        monkeypatch.delenv("ANALYSIS_TEMPERATURE", raising=False)
+        monkeypatch.delenv("OPENAI_MODEL", raising=False)
+        importlib.reload(main)
+
+
+def test_temperature_is_sent_for_models_that_accept_it(client, monkeypatch):
+    """gpt-4o does take the parameter, and consistency across repeated scans wants it."""
+    parse = MagicMock(
+        return_value=MagicMock(output_parsed=main.LlmAnalysis(summary="", findings=[]))
+    )
+    monkeypatch.setattr(main.client.responses, "parse", parse)
+
+    post(client, SCAM_CONTRACT)
+
+    assert parse.call_args.kwargs["temperature"] == 0

@@ -21,13 +21,23 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("rentguard")
 
-OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5")
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o")
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20MB — prototype upload cap
 ANALYZE_RATE_LIMIT = os.environ.get("ANALYZE_RATE_LIMIT", "10/minute")
 # Lower variance across repeated calls on the same contract. OpenAI does not guarantee
 # fully deterministic output even at temperature=0, but this makes results far more
 # consistent than the API's default (~1.0) sampling temperature.
-ANALYSIS_TEMPERATURE = float(os.environ.get("ANALYSIS_TEMPERATURE", "0"))
+_raw_temperature = os.environ.get("ANALYSIS_TEMPERATURE", "0").strip()
+ANALYSIS_TEMPERATURE = float(_raw_temperature) if _raw_temperature else None
+
+# Reasoning models reject sampling parameters with a 400, which would fail every
+# request while the fallback reported "analysis did not run" and hid the cause. The
+# model is configurable, so guard the swap rather than trusting whoever changes it.
+if ANALYSIS_TEMPERATURE is not None and OPENAI_MODEL.startswith(("gpt-5", "o1", "o3", "o4")):
+    logger.warning(
+        "ANALYSIS_TEMPERATURE is set but %s does not accept it; ignoring", OPENAI_MODEL
+    )
+    ANALYSIS_TEMPERATURE = None
 CORS_ORIGINS = [origin.strip() for origin in os.environ.get("CORS_ORIGINS", "").split(",") if origin.strip()]
 
 api_key = os.environ.get("OPENAI_API_KEY")
@@ -259,14 +269,17 @@ async def analyze_contract(
 
     logger.info("analyze-contract request: property_type=%s has_file=%s", propertyType, file is not None)
 
+    request = {
+        "model": OPENAI_MODEL,
+        "instructions": SYSTEM_INSTRUCTION,
+        "input": [{"role": "user", "content": input_parts}],
+        "text_format": LlmAnalysis,
+    }
+    if ANALYSIS_TEMPERATURE is not None:
+        request["temperature"] = ANALYSIS_TEMPERATURE
+
     try:
-        response = client.responses.parse(
-            model=OPENAI_MODEL,
-            instructions=SYSTEM_INSTRUCTION,
-            input=[{"role": "user", "content": input_parts}],
-            text_format=LlmAnalysis,
-            temperature=ANALYSIS_TEMPERATURE,
-        )
+        response = client.responses.parse(**request)
     except Exception as exc:  # noqa: BLE001 - any model failure degrades the same way
         # The exception text carries model names, org ids and request fragments, so it
         # stays in the log. The caller gets a plain statement that analysis did not run.
