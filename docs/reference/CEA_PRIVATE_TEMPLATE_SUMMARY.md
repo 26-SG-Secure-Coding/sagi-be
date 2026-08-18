@@ -1,3 +1,9 @@
+<!--
+Author: 김서연
+Source branch: feature/clause-analysis
+Imported: 2026-08-18
+-->
+
 # CEA Private Residential Tenancy Agreement Template Summary
 
 ## Reference
@@ -87,7 +93,7 @@ The AI should check whether the user contract covers these areas:
 - Termination triggers should include procedural protections and proportional consequences (Private §7.2).
   
   ⚠️ Rationale:
-  Private §7.2 permits automatic termination and full deposit forfeiture on immigration status change without written notice or cure period. Unlike other breach clauses (§7.1: 14-day notice + remedy period), this provision lacks procedural safeguards and forfeits entire deposit regardless of actual damage or tenant fault. No special condition protecting tenant (prior written notice, remedy opportunity, proportional deduction cap) makes this High-Risk.
+  Private §7.2 permits automatic termination and full deposit forfeiture on immigration status change without written notice or cure period. Unlike other breach clauses (§7.1: 14-day notice + remedy period), this provision lacks procedural safeguards and forfeits entire deposit regardless of actual damage or tenant fault. High-Risk if no special condition protects tenant (prior written notice, remedy opportunity, proportional deduction cap).
 
 - Default interest for late rent.
 - Suspension of rent if premises become unfit for occupation due to serious damage.
@@ -143,7 +149,7 @@ The AI should flag these strongly:
   
   [Source: https://www.police.gov.sg/media-room/news/20240202_police_advisory_on_rental_scams_involving_the_impersonation_of_property_agents]
 
-- Inventory list is missing / Property condition report is missing.
+- Inventory list is missing / Property condition report is missing (Private §15-16).
   
   ⚠️ Rationale:
   Official precedent: [2026] SGSCT 16 (JHK v JHL and another, Tribunal Magistrate Jared Kang Chern Wey, 5 June 2026), published on elitigation.sg (Singapore Supreme Court's official judgment portal). PDF verified directly — full case facts confirmed.

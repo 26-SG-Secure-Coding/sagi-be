@@ -1,3 +1,9 @@
+<!--
+Author: 김서연
+Source branch: feature/clause-analysis
+Imported: 2026-08-18
+-->
+
 # CEA HDB Tenancy Agreement Template Summary
 
 ## Reference
@@ -146,7 +152,7 @@ The AI should flag these strongly:
   
   [Source: https://www.police.gov.sg/media-room/news/20240202_police_advisory_on_rental_scams_involving_the_impersonation_of_property_agents]
 
-- Inventory list is missing / Property condition report is missing.
+- Inventory list is missing / Property condition report is missing (HDB §14-15).
   
   ⚠️ Rationale:
   Official precedent: [2026] SGSCT 16 (JHK v JHL and another, Tribunal Magistrate Jared Kang Chern Wey, 5 June 2026), published on elitigation.sg (Singapore Supreme Court's official judgment portal). PDF verified directly — full case facts confirmed.
