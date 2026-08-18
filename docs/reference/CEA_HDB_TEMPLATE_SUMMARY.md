@@ -83,11 +83,30 @@ The AI should check whether the user contract covers these areas:
 - Joint inspection at handover.
 - Landlord obligations for taxes, quiet enjoyment, insurance, payment receipts, and structural maintenance.
 - Extension of tenancy subject to HDB approval where applicable.
-- Termination triggers.
-- Automatic termination where HDB revokes or withdraws consent.
+- Termination triggers should include procedural protections and proportional consequences (HDB §8.2(a)–(b)).
+  
+  ⚠️ Rationale:
+  HDB §8.2(a) permits automatic termination and full deposit forfeiture on immigration status change without written notice or cure period. §8.2(b) also includes "HDB revokes or withdraws consent to tenancy" as automatic termination trigger. Unlike other breach clauses (§8.1: 14-day notice + remedy period), these provisions lack procedural safeguards and forfeit entire deposit regardless of actual damage or tenant fault. 
+  
+  Critical cross-reference: §8.2(b) creates perpetual eviction risk if "Landlord has HDB approval to rent out the flat" is absent or if approval is later withdrawn. Verify that landlord has current, valid HDB approval before signing.
+  
+  High-Risk if no special condition protects tenant (prior written notice, remedy opportunity, proportional deduction cap).
+
 - Default interest for late rent.
 - Suspension of rent if flat becomes unfit for occupation due to serious damage.
 - Applicable Singapore law and dispute resolution.
+  
+  Detailed check points:
+  - Does the contract mandate mediation or arbitration before court proceedings?
+  - Is the choice of mediator/arbitrator unilateral (landlord-controlled) or by mutual agreement?
+  - Are dispute resolution costs allocated fairly or disproportionately to tenant?
+  
+  ⚠️ Rationale:
+  HDB §12.2 requires disputes to proceed through mediation or arbitration first. If mediation body or arbitrator is chosen solely by landlord via special conditions, or if costs favor landlord, this is a Medium-Risk signal. Consider whether tenant retains independent choice or is bound by landlord's unilateral selection.
+  
+  ℹ️ User guidance: Singapore's Small Claims Tribunal (maximum SGD 20,000) cannot be contractually excluded — this is a mandatory protection under Singapore law regardless of agreement terms. Even if contract mandates arbitration, tenant may still file at Small Claims Tribunal if dispute falls within its jurisdiction.
+  
+  [Source: https://www.courts.gov.sg/services/dispute-resolution-with-the-courts]
 - Special conditions priority.
 - Inventory list.
 - Property condition report.
@@ -102,23 +121,84 @@ The AI should flag these strongly:
 - Tenancy period is less than six months.
 - Occupiers are not listed or are vague.
 - Tenant is asked to pay before signing or before landlord identity is verified.
-- Payment recipient does not appear to be the landlord or a disclosed licensed agent.
+- Payment recipient does not appear to be the landlord or a disclosed licensed agent; payment requested to unregistered accounts, personal names, or non-standard methods.
+  
+  ⚠️ Rationale:
+  Frequent scam tactic per SPF/CEA: Perpetrators request payment to personal bank accounts (falsely claiming "secretary's account"), unverified PayNow IDs, accounts bearing names not on the tenancy agreement, or non-standard payment methods. Legitimate landlords and licensed agents receive payment through verified, traceable channels—typically the landlord's name or the disclosed agent's business account.
+  
+  Red flags: "transfer to my secretary's account," "send via PayNow to [unknown name]," "I'm traveling, send to this personal account," or requests for cryptocurrency/remittance services.
+  
+  [Source: https://www.cea.gov.sg/consumers/rental-scams/ | https://www.police.gov.sg/media-room/news/20240202_police_advisory_on_rental_scams_involving_the_impersonation_of_property_agents]
+
 - Security deposit can be forfeited without written notice or cure period.
 - Deposit refund timing or deduction conditions are missing.
 - Flat address is incomplete or inconsistent.
 - Landlord identity details are missing.
 - Contract omits signatures or witness details.
+- Agent identity is not verified; CEA registration details, business card, or listing photos may be spoofed.
+  
+  ⚠️ Rationale:
+  Common scam pattern per SPF Advisory (Feb 2024): Fraudsters impersonate registered property agents by misusing CEA registration numbers, cloning business cards, or reusing legitimate listing photos from CEA database.
+  
+  Cross-check procedure: (1) Ask agent's name and CEA registration number; (2) Call CEA hotline or check CEA.gov.sg salesperson registry directly; (3) If viewing by video, request business card or photo ID; (4) Verify listing on official CEA portal or official agency website.
+  
+  See Agent Verification Notes section below for detailed phone/agency cross-check procedure.
+  
+  [Source: https://www.police.gov.sg/media-room/news/20240202_police_advisory_on_rental_scams_involving_the_impersonation_of_property_agents]
+
+- Inventory list is missing / Property condition report is missing.
+  
+  ⚠️ Rationale:
+  Official precedent: [2026] SGSCT 16 (JHK v JHL and another, Tribunal Magistrate Jared Kang Chern Wey, 5 June 2026), published on elitigation.sg (Singapore Supreme Court's official judgment portal). PDF verified directly — full case facts confirmed.
+  
+  Note: The tenancy agreement in that case was NOT the CEA/DPTWG standard template (it used different clause-numbering scheme — cl 2(g), 2(q), 2(ll) etc. rather than the CEA template's Schedule/Operative Part structure). However, the tribunal described its security deposit clause as "stock-standard in short-term leases," so the underlying legal principles apply broadly to Singapore residential tenancies, including those using the CEA template's equivalent inventory list and property condition report provisions.
+  
+  Case facts: $8,000 security deposit; landlord withheld $2,765; tribunal ultimately found only $1,695 properly deductible (ordering a $1,070 refund). The tenancy agreement contemplated an inventory schedule that was never prepared or signed.
+  
+  Key finding: The absence of an inventory did NOT simply favor the tenant. It made the landlord's case harder to prove for smaller movable items (a $70 deduction was disallowed for this reason), while larger, obviously-included furniture (a bed and mattress) was still recoverable based on other evidence. The tribunal explicitly stated: "The absence of clarity injured both sides, though in different ways" (para 112).
+  
+  Practical implication: An inventory list protects BOTH landlord and tenant by establishing an agreed evidentiary baseline — not merely a tenant-protective document. Its absence increases the likelihood and complexity of disputes for both parties, regardless of who ultimately wins.
+  
+  Classify as High-Risk: Missing inventory documentation is empirically shown to escalate deposit disputes into formal tribunal proceedings.
+  
+  [Source: https://www.elitigation.sg/gd/s/2026_SGSCT_16]
+
+- Mortgagee approval: Not applicable to HDB flats — HDB flats have different ownership and financing structures from private mortgaged properties.
 
 ## Medium-Risk Signals
 
 - Minor repair cap is missing.
 - Problem-free period is missing.
-- Inventory list is missing.
-- Property condition report is missing.
 - Landlord access notice is missing or too broad.
 - Utilities responsibility is unclear.
 - Stamp fee responsibility is unclear.
 - Diplomatic or break clause is missing for a foreign student, foreign worker, or expat tenant.
 - Air-conditioner servicing and breakdown responsibility is unclear.
 - Joint inspection procedure is missing.
+
+## CEA Agent Verification Notes
+
+### Phone Number Matching Limitation
+
+The CEASalespersonInformation.csv database lacks a phone number field, making it impossible to directly cross-check WhatsApp, SMS, or calling numbers against the official CEA registry. Fraudsters frequently provide mobile numbers that do not correspond to any registered agent.
+
+**Mitigation: Agency Headquarters Cross-Check**
+
+Instead of verifying the agent's personal phone, verify through the agent's claimed agency headquarters:
+
+1. Ask the agent: "Which real estate agency do you represent?" (Get the agency name and main office address)
+2. Independently locate the agency's official website and official phone number (do NOT use numbers provided by the agent)
+3. Call the agency's main office and confirm:
+   - Whether the person (by name and ID number) is a current registered salesperson
+   - Whether they are actively representing this listing
+4. Ask the agency for the agent's official WhatsApp business number (if applicable) — legitimate agencies often provide verified WhatsApp Business profiles
+5. Hang up and call back using the official number to verify it matches
+
+**Additional checks:**
+
+- Request the agent's business card and verify it matches the agency's official details (phone, address, logo)
+- If viewing by video call, ask the agent to show a physical ID or official business documentation
+- For high-value properties, request the CEA registration certificate or ask the agency to send an official email confirming representation
+
+This procedure protects both tenant and landlord: legitimate agents expect these verifications and can easily provide them; scammers often cannot.
 
