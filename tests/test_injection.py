@@ -312,3 +312,39 @@ def test_temperature_is_sent_for_models_that_accept_it(client, monkeypatch):
     post(client, SCAM_CONTRACT)
 
     assert parse.call_args.kwargs["temperature"] == 0
+
+
+def test_reference_signals_reach_the_model_and_match_the_property_type(client, monkeypatch):
+    """The distilled CEA signals are the point of docs/distilled; verify they arrive.
+
+    Also checks the two templates do not leak into each other: an HDB scan carrying
+    private-residential signals would have the model checking clauses that do not
+    apply, which is exactly the false alarm this reference is meant to prevent.
+    """
+    parse = MagicMock(
+        return_value=MagicMock(output_parsed=main.LlmAnalysis(summary="", findings=[]))
+    )
+    monkeypatch.setattr(main.client.responses, "parse", parse)
+
+    post(client, SCAM_CONTRACT)
+
+    instructions = parse.call_args.kwargs["instructions"]
+    assert '<reference_signals template="hdb">' in instructions
+    assert "hdb_payment_recipient" in instructions
+    assert "private_mortgagee_approval" not in instructions
+
+
+def test_reference_signals_stay_in_the_system_channel(client, monkeypatch):
+    """Trusted reference and untrusted contract must not share a container.
+
+    If the signals were pasted into the user message alongside the contract, a
+    contract could imitate their format and pass its own text off as ours.
+    """
+    parse = MagicMock(
+        return_value=MagicMock(output_parsed=main.LlmAnalysis(summary="", findings=[]))
+    )
+    monkeypatch.setattr(main.client.responses, "parse", parse)
+
+    post(client, SCAM_CONTRACT)
+
+    assert "reference_signals" not in sent_text(parse)

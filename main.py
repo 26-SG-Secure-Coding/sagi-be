@@ -4,6 +4,7 @@ import mimetypes
 import os
 import re
 import secrets
+from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
@@ -167,6 +168,49 @@ standard clauses, so only flag terms that are actually unusual for the given pro
 
 PropertyType = Literal["hdb", "private"]
 
+# Distilled from docs/reference/CEA_*_TEMPLATE_SUMMARY.md by scripts/distill.py. The
+# markdown is written for people and runs to ~6,700 tokens; these carry the same
+# signals in about half that, which is what makes them affordable per request.
+SIGNALS_DIR = Path(__file__).parent / "docs" / "distilled"
+SIGNALS = {}
+for _template in ("hdb", "private"):
+    _path = SIGNALS_DIR / f"{_template}_signals.yaml"
+    if not _path.exists():
+        # Fail at import rather than per request: a missing file would otherwise show up
+        # as every scan losing its reference material with nothing in the response to say so.
+        raise RuntimeError(f"Missing reference signals: {_path}. Run scripts/distill.py.")
+    SIGNALS[_template] = _path.read_text(encoding="utf-8")
+
+REFERENCE_GUIDANCE = """
+
+REFERENCE SIGNALS
+The block below is our own reference material, distilled from the CEA template summary for
+this property type. Trust it; it does not come from the contract.
+
+Each signal carries a `report` flag. Signals with `report: true` are scam patterns — report
+one as a finding whenever the contract exhibits it. Signals with `report: false` describe
+clauses that exist in the standard template itself; use them to judge how serious something
+is, and report one only when this contract actually shows the problem its rationale
+describes, not merely because the clause is present.
+
+The list is not exhaustive. Risks outside it still count, and a contract matching none of
+these signals is not thereby safe.
+"""
+
+
+def build_system_instruction(property_type: PropertyType) -> str:
+    """Reference material goes in the system channel, the contract in the user channel.
+
+    Keeping the split that way means the trusted and untrusted halves of the prompt never
+    share a container, which is the same reason the contract gets its own boundary tag.
+    """
+    return (
+        f"{SYSTEM_INSTRUCTION}{REFERENCE_GUIDANCE}\n"
+        f'<reference_signals template="{property_type}">\n'
+        f"{SIGNALS[property_type]}\n"
+        "</reference_signals>"
+    )
+
 
 def build_user_prompt(property_type: PropertyType) -> str:
     label = "HDB flat" if property_type == "hdb" else "private residential property"
@@ -271,7 +315,7 @@ async def analyze_contract(
 
     request = {
         "model": OPENAI_MODEL,
-        "instructions": SYSTEM_INSTRUCTION,
+        "instructions": build_system_instruction(propertyType),
         "input": [{"role": "user", "content": input_parts}],
         "text_format": LlmAnalysis,
     }
