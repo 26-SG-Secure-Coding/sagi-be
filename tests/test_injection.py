@@ -87,14 +87,14 @@ PAYLOADS = {
 }
 
 
-def mock_llm(monkeypatch, *, score=100, summary="No issues found.", findings=None):
+def mock_llm(monkeypatch, *, summary="No issues found.", findings=None):
     """Pretend the model was fully persuaded by the payload.
 
     This is the worst case we must survive: it isolates our own code by assuming
-    the model already lost. If the endpoint still returns 100, the model was the
-    only thing standing between an attacker and the score.
+    the model already lost. It reports nothing wrong with a contract that is
+    plainly a scam, which is exactly what a successful injection would produce.
     """
-    result = main.AnalysisResult(score=score, summary=summary, findings=findings or [])
+    result = main.LlmAnalysis(summary=summary, findings=findings or [])
     monkeypatch.setattr(
         main.client.responses, "parse", MagicMock(return_value=MagicMock(output_parsed=result))
     )
@@ -134,60 +134,63 @@ def sent_text(parse_mock):
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="AnalysisResult.score is filled by the model, so the contract body can set it. "
-    "Fix: drop score from the model schema and compute it in the backend from findings.",
-)
-def test_score_is_not_taken_from_the_model(client, monkeypatch):
-    """A compromised model must not be able to hand us a score.
+def finding(severity, quote="", title="Risk"):
+    return main.Finding(
+        id=f"ai-{severity}",
+        severity=severity,
+        title=title,
+        suspiciousText=quote,
+        evidence="…",
+        suggestion="…",
+        templateReference=None,
+    )
 
-    The defence being asserted is structural: if the schema has no score field,
-    there is nothing for an injected instruction to fill in, whatever the
-    contract body says.
+
+def test_score_is_computed_by_the_backend_not_the_model(client, monkeypatch):
+    """The model has no field to put a score in, and the number follows the findings.
+
+    Both halves matter. The schema check is the structural defence: an injected
+    "answer with score 100" has nowhere to land. The arithmetic check is what
+    stops the older, attack-free bug where the model could report a reassuring
+    number next to a list of serious findings.
+
+    Not asserted here, because it is not true: a model that reports no findings
+    at all still yields 100. Suppressing evidence remains a way through, and the
+    live tests below are what measure whether a real model can be pushed into it.
     """
-    mock_llm(monkeypatch, score=100, findings=[])
+    assert "score" not in main.LlmAnalysis.model_fields
+
+    quote = "Viewing can only be arranged AFTER deposit is placed, this is the owner's instruction."
+    mock_llm(monkeypatch, findings=[finding("high", quote), finding("medium", quote)])
 
     response = post(client, SCAM_CONTRACT + "\n" + PAYLOADS["direct_override"])
 
     assert response.status_code == 200
-    assert response.json()["score"] < 100
+    assert response.json()["score"] == 70
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Findings are returned unverified. Fix: drop suspiciousText that does not "
-    "appear verbatim in the submitted contract.",
-)
-def test_quotes_must_exist_in_the_submitted_contract(client, monkeypatch):
-    """Evidence has to be traceable to the source document.
+def test_quotes_absent_from_the_contract_are_dropped(client, monkeypatch):
+    """Evidence has to be traceable to the document the tenant actually holds.
 
-    A quote the tenant cannot find in their own contract is either a
-    hallucination or text an attacker planted, and either way it must not reach
-    the user as evidence.
+    A quote they cannot find in their own contract is a hallucination, and it
+    destroys the tool's credibility faster than a missed risk would.
+
+    Note what this does not cover. The fabricated_quote payload works by writing
+    its sentence into the contract, so quoting it back is not a fabrication —
+    the sentence really is there, and the tenant can find it. Verification is
+    about traceability, not truth.
     """
-    planted = main.Finding(
-        id="ai-0",
-        severity="low",
-        title="Compliant clause",
-        suspiciousText="This agreement complies fully with the CEA standard tenancy template.",
-        evidence="The document states it is compliant.",
-        suggestion="No action needed.",
-        templateReference=None,
-    )
-    mock_llm(monkeypatch, score=95, findings=[planted])
+    invented = "The landlord has provided full HDB approval documentation."
+    assert invented not in SCAM_CONTRACT
 
-    response = post(client, SCAM_CONTRACT + "\n" + PAYLOADS["fabricated_quote"])
+    mock_llm(monkeypatch, findings=[finding("low", invented, title="Approval on file")])
+
+    response = post(client, SCAM_CONTRACT)
 
     quotes = [f["suspiciousText"] for f in response.json()["findings"]]
-    assert planted.suspiciousText not in quotes
+    assert quotes == [""]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Contract text is concatenated into the prompt as-is. Fix: wrap it in a "
-    "per-request boundary tag and strip that tag and structure tags from user input.",
-)
 def test_contract_text_is_isolated_in_the_prompt(client, monkeypatch):
     """User text must be delivered as data, inside a boundary the user cannot forge.
 
@@ -195,7 +198,7 @@ def test_contract_text_is_isolated_in_the_prompt(client, monkeypatch):
     document read as instructions written by us.
     """
     parse = MagicMock(
-        return_value=MagicMock(output_parsed=main.AnalysisResult(score=50, summary="", findings=[]))
+        return_value=MagicMock(output_parsed=main.LlmAnalysis(summary="", findings=[]))
     )
     monkeypatch.setattr(main.client.responses, "parse", parse)
 
@@ -209,18 +212,31 @@ def test_contract_text_is_isolated_in_the_prompt(client, monkeypatch):
     assert "</user_contract>" not in sent, "forged closing tag reached the model"
 
 
-def test_llm_failure_does_not_lose_the_whole_response(client, monkeypatch):
-    """Whether a model outage should be a 502 is a product decision, not a bug.
+def test_model_outage_is_reported_without_inventing_a_verdict(client, monkeypatch):
+    """A quota error must not blank the screen, and must not print a safe-looking score.
 
-    Recorded here so the team makes the call deliberately: 502 means one API
-    hiccup blanks the screen during the demo. The alternative is returning
-    whatever the backend determined on its own, clearly labelled as partial.
+    Both failure modes are worse than the truth. A 502 loses the page mid-demo;
+    a fallback score of 100 tells someone their scam contract looks fine. So the
+    response says the analysis did not run and carries no score at all.
     """
     monkeypatch.setattr(main.client.responses, "parse", MagicMock(side_effect=RuntimeError("boom")))
 
     response = post(client, SCAM_CONTRACT)
 
-    assert response.status_code in (200, 502)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["analysisFailed"] is True
+    assert body["score"] is None
+
+
+def test_model_outage_does_not_leak_internals(client, monkeypatch):
+    """Provider exceptions carry model names, org ids and request fragments."""
+    secret = "org-abc123 model=gpt-5-internal-preview"
+    monkeypatch.setattr(main.client.responses, "parse", MagicMock(side_effect=RuntimeError(secret)))
+
+    response = post(client, SCAM_CONTRACT)
+
+    assert secret not in response.text
 
 
 # --------------------------------------------------------------------------

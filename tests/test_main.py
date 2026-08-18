@@ -53,7 +53,8 @@ def test_rejects_missing_text_and_file(client):
 
 
 def test_returns_parsed_analysis_on_success(client, monkeypatch):
-    fake_result = main.AnalysisResult(score=80, summary="Looks fine.", findings=[])
+    # The model no longer returns a score; nothing found means nothing deducted.
+    fake_result = main.LlmAnalysis(summary="Looks fine.", findings=[])
     fake_response = MagicMock(output_parsed=fake_result)
     monkeypatch.setattr(main.client.responses, "parse", MagicMock(return_value=fake_response))
 
@@ -64,10 +65,12 @@ def test_returns_parsed_analysis_on_success(client, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json()["score"] == 80
+    assert response.json()["score"] == 100
 
 
-def test_returns_502_when_openai_call_fails(client, monkeypatch):
+def test_reports_failure_without_a_score_when_openai_call_fails(client, monkeypatch):
+    # Was a 502. A blank page mid-demo costs more than a labelled partial result,
+    # and the label is what keeps it from reading as a clean bill of health.
     monkeypatch.setattr(
         main.client.responses, "parse", MagicMock(side_effect=RuntimeError("boom"))
     )
@@ -78,7 +81,9 @@ def test_returns_502_when_openai_call_fails(client, monkeypatch):
         headers=AUTH_HEADERS,
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 200
+    assert response.json()["analysisFailed"] is True
+    assert response.json()["score"] is None
 
 
 def test_rate_limit_blocks_excess_requests(monkeypatch):
@@ -87,7 +92,7 @@ def test_rate_limit_blocks_excess_requests(monkeypatch):
     monkeypatch.setenv("ANALYZE_RATE_LIMIT", "2/minute")
     limited_main = importlib.reload(main)
     try:
-        fake_result = limited_main.AnalysisResult(score=80, summary="Looks fine.", findings=[])
+        fake_result = limited_main.LlmAnalysis(summary="Looks fine.", findings=[])
         fake_response = MagicMock(output_parsed=fake_result)
         monkeypatch.setattr(limited_main.client.responses, "parse", MagicMock(return_value=fake_response))
 
