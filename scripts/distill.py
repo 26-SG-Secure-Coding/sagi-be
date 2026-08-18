@@ -17,6 +17,11 @@ import json
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+# The summary lines below use emoji, which a default Windows console (cp949) cannot
+# encode — the script would traceback after having already written the YAML, which
+# reads as a failed run. Force UTF-8 rather than strip the characters.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 # Reporting categories (report: true only for these)
 REPORT_TRUE_CATEGORIES = {
     "agent_spoofing": True,
