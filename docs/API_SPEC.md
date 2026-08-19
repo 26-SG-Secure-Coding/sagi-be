@@ -1,59 +1,90 @@
 # API Spec
 
-## MVP Endpoint
+Describes what the service actually accepts and returns. Verified against `main.py`
+and a live call on 2026-08-18.
 
-### POST `/api/analyze`
+## Endpoint
 
-Analyzes a pasted tenancy agreement against the selected CEA template summary.
+### POST `/api/analyze-contract`
+
+Reviews a tenancy agreement against the distilled CEA signals for the selected
+property type.
+
+Requires `Authorization: Bearer <API_TOKEN>`. The token is a shared secret between
+frontend and backend, set in `.env` and passed to the frontend build by
+docker-compose. It exists so the endpoint cannot be called anonymously and run up
+OpenAI cost; it is a placeholder for real authentication, not a user identity.
+
+Rate limited per client IP, default `10/minute` (`ANALYZE_RATE_LIMIT`).
 
 ## Request
 
-```json
-{
-  "contractType": "HDB",
-  "contractText": "Full user tenancy agreement text..."
-}
-```
+`multipart/form-data`, not JSON — the endpoint accepts a file upload.
 
-Allowed `contractType` values:
+| Field | Required | Notes |
+|---|---|---|
+| `propertyType` | yes | `hdb` or `private`, lowercase |
+| `contractText` | one of the two | Pasted agreement text |
+| `file` | one of the two | PDF or image, 20 MB cap |
 
-- `HDB`
-- `PRIVATE`
-
-## Server Behavior
-
-1. Validate `contractType`.
-2. Validate that `contractText` is not empty.
-3. Load the matching reference summary:
-   - `HDB`: `docs/reference/CEA_HDB_TEMPLATE_SUMMARY.md`
-   - `PRIVATE`: `docs/reference/CEA_PRIVATE_TEMPLATE_SUMMARY.md`
-4. Assemble the prompt using `docs/AI_ANALYSIS_SPEC.md`.
-5. Call the AI API.
-6. Parse JSON response.
-7. Return JSON to frontend.
+Supplying neither `contractText` nor `file` is a `400`.
 
 ## Response
 
 ```json
 {
-  "contractType": "HDB",
-  "riskScore": 72,
-  "riskLevel": "HIGH",
-  "summary": "The agreement is missing landlord identity details and has unclear deposit deduction terms.",
-  "keyDecision": "Do not pay yet. Verify landlord identity and deposit terms first.",
-  "findings": [],
-  "missingClauses": [],
-  "clauseChecks": [],
-  "safePoints": [],
-  "uncertainties": [],
-  "disclaimer": "This is an AI-assisted risk review for general information only and is not legal advice."
+  "score": 40,
+  "summary": "The agreement requires payment before viewing and routes the deposit to a third party.",
+  "findings": [
+    {
+      "id": "finding-0",
+      "severity": "high",
+      "title": "Payment directed to personal account",
+      "suspiciousText": "You can PayNow to 8123 4567, this is my personal assistant Jasmine.",
+      "evidence": "The deposit is routed to someone other than the named landlord.",
+      "suggestion": "Confirm the account holder matches the landlord on the agreement before transferring.",
+      "templateReference": "hdb_payment_recipient"
+    }
+  ],
+  "analysisFailed": false
 }
 ```
 
-## MVP Error Cases
+### Fields
 
-- Empty contract text: return `400`.
-- Unsupported contract type: return `400`.
-- AI API failure: return `502` with a user-friendly message.
-- AI returns invalid JSON: return `502` and log the raw model output for debugging.
+- `score` — 0 to 100, higher is safer. **Computed by the backend**, not by the model:
+  `100 - (high x 20 + medium x 10 + low x 5)`, floored at 0. The model's response schema
+  has no score field, so a contract cannot instruct its way to a clean result. `null`
+  when `analysisFailed` is true.
+- `summary` — one or two sentences, written by the model.
+- `findings` — risk items. `severity` is one of `high`, `medium`, `low`. `suspiciousText`
+  is verified to appear in the submitted text; a quote that does not is emptied rather
+  than shown, so evidence stays traceable to the document the tenant holds. Quote
+  verification does not apply to file uploads, which have no extracted text to check against.
+- `analysisFailed` — true when the model call did not complete. Defaults to false, so a
+  client that ignores the field still works.
 
+## Error cases
+
+| Case | Status | Body |
+|---|---|---|
+| Missing or wrong bearer token | 401 | `detail` |
+| Neither text nor file | 400 | `detail` |
+| `propertyType` not `hdb`/`private` | 422 | FastAPI validation error |
+| File over 20 MB | 413 | `detail` |
+| Rate limit exceeded | 429 | slowapi error |
+| Model call failed | **200** | `score: null`, `analysisFailed: true` |
+
+The last row is deliberate. A `502` loses the page during a demo, and a fallback score
+would tell someone their scam contract looks fine — so the response says the analysis
+did not run and carries no verdict. Provider exception text stays in the log; it
+carries model names and organisation ids.
+
+## Reference material
+
+The prompt carries `docs/distilled/{hdb,private}_signals.yaml` for the selected property
+type, in the system channel. The contract goes in the user channel inside a
+`<user_contract id="...">` tag whose id changes per request, with structure tags stripped
+from the user text. Trusted and untrusted content never share a container.
+
+Regenerate the YAML from the markdown summaries with `python scripts/distill.py`.
