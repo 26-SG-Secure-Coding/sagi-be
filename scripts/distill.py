@@ -259,7 +259,7 @@ def generate_yaml_output(template_type: str, signals: List[Dict]) -> str:
             lines.append('')
             lines.append('user_guidance:')
             lines.append('  - id: sct_non_excludable')
-            lines.append('    text: "Singapore\'s Small Claims Tribunal (max SGD 20,000) cannot be excluded by contract — mandatory protection under law."')
+            lines.append('    text: "Singapore\'s Small Claims Tribunal (max SGD 20,000) cannot be excluded by contract — mandatory protection under law."')  # noqa: E501 — YAML 출력 문자열. 쪼개면 생성물이 바뀐다
             lines.append(f'    scope: [{signal["id"]}]')
             break
 

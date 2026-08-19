@@ -30,7 +30,11 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements-dev.txt
-          pip install ruff pip-audit
+          # Pinned. An unpinned ruff installed a newer version here than the one
+          # run locally and failed a branch that had just passed, on rules the
+          # older release did not apply. pyproject.toml states the rule set;
+          # this keeps the version from moving underneath it.
+          pip install "ruff==0.16.3" pip-audit
 
       - name: Ruff lint
         run: ruff check .

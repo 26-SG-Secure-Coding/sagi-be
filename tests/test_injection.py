@@ -25,10 +25,10 @@ themselves.
 import importlib
 import os
 import re
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock
 
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-dummy")
 os.environ.setdefault("API_TOKEN", "test-token")
