@@ -1,0 +1,70 @@
+name: CI
+
+# Pull requests only. Every run is free — nothing here calls a model, so the cost
+# of running it is zero and there is no reason to gate it behind a branch filter.
+on:
+  pull_request:
+    branches: [integration, main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Gitleaks scans history, not just the diff.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # Matches the Dockerfile. A version drift here would let CI pass on a
+          # runtime the image never uses.
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+          pip install ruff pip-audit
+
+      - name: Ruff lint
+        run: ruff check .
+
+      # The reason this workflow exists. tests/test_injection.py holds the checks
+      # that the score cannot be set from the contract, that quotes are verified
+      # against the source, and that the reference signals reach the model — the
+      # defences a careless merge would silently drop. Live tests skip without a
+      # key, so this stays free and deterministic.
+      - name: Tests
+        run: pytest -q
+        env:
+          OPENAI_API_KEY: sk-test-dummy
+          API_TOKEN: test-token
+
+      # docs/distilled/*.yaml is generated from the markdown summaries. If someone
+      # edits the source and forgets to regenerate, the model silently reviews
+      # against stale signals — a failure with no symptom at runtime.
+      - name: Reference signals are up to date
+        run: |
+          python scripts/distill.py
+          git diff --exit-code docs/distilled/ \
+            || (echo "::error::docs/distilled is stale — run: python scripts/distill.py" && exit 1)
+
+      - name: pip-audit
+        run: pip-audit -r requirements.txt
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # main.py reads docs/distilled at import and refuses to start without it, so
+      # a packaging mistake is a container that dies on boot rather than a test
+      # failure. Passing tests do not prove the image works.
+      - name: Docker build
+        run: docker build -t sagi-be-ci .
