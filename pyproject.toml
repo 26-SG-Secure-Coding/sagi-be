@@ -24,3 +24,10 @@ ignore = [
 # Test modules set OPENAI_API_KEY and API_TOKEN before importing main, because
 # main builds its client at import time. The imports cannot be sorted above that.
 "tests/*" = ["E402"]
+
+[tool.pytest.ini_options]
+# The test modules do `import main`, and main.py sits at the repo root rather than
+# in a package. `python -m pytest` puts the working directory on sys.path and the
+# `pytest` executable does not, so the suite passed locally and failed in CI on
+# the same code. Stating the path makes the two agree however pytest is invoked.
+pythonpath = ["."]
