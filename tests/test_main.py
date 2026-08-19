@@ -3,20 +3,31 @@ import os
 from unittest.mock import MagicMock
 
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-dummy")
-os.environ.setdefault("API_TOKEN", "test-token")
+os.environ.setdefault("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
 
 import pytest
 from fastapi.testclient import TestClient
 
 import main
 
-AUTH_HEADERS = {"Authorization": "Bearer test-token"}
+AUTH_HEADERS = {"Authorization": "Bearer fake-google-id-token"}
 
 
 @pytest.fixture
 def client():
     main.limiter.reset()
     return TestClient(main.app)
+
+
+@pytest.fixture(autouse=True)
+def mock_google_verify(monkeypatch):
+    """Every bearer token verifies as a valid Google ID token for student@example.com
+    by default, so tests don't need real Google network calls. Tests that need to
+    simulate a rejected token override `.side_effect` on the returned mock.
+    """
+    verify = MagicMock(return_value={"email": "student@example.com", "sub": "1234567890"})
+    monkeypatch.setattr(main.google_id_token, "verify_oauth2_token", verify)
+    return verify
 
 
 def test_rejects_missing_bearer_token(client):
@@ -27,11 +38,12 @@ def test_rejects_missing_bearer_token(client):
     assert response.status_code == 401
 
 
-def test_rejects_wrong_bearer_token(client):
+def test_rejects_invalid_google_token(client, mock_google_verify):
+    mock_google_verify.side_effect = ValueError("Token expired")
     response = client.post(
         "/api/analyze-contract",
         data={"propertyType": "hdb", "contractText": "some contract text"},
-        headers={"Authorization": "Bearer wrong-token"},
+        headers=AUTH_HEADERS,
     )
     assert response.status_code == 401
 
@@ -79,6 +91,92 @@ def test_returns_502_when_openai_call_fails(client, monkeypatch):
     )
 
     assert response.status_code == 502
+
+
+def test_uploaded_file_sends_ocr_text_and_page_images(client, monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "process_upload",
+        MagicMock(return_value=("OCR'd contract text", ["data:image/png;base64,AAAA"])),
+    )
+
+    fake_result = main.AnalysisResult(score=40, summary="Looks fine.", findings=[])
+    fake_response = MagicMock(output_parsed=fake_result)
+    parse_mock = MagicMock(return_value=fake_response)
+    monkeypatch.setattr(main.client.responses, "parse", parse_mock)
+
+    response = client.post(
+        "/api/analyze-contract",
+        data={"propertyType": "hdb"},
+        files={"file": ("contract.pdf", b"%PDF-1.4 fake", "application/pdf")},
+        headers=AUTH_HEADERS,
+    )
+
+    assert response.status_code == 200
+    sent_content = parse_mock.call_args.kwargs["input"][0]["content"]
+    assert "OCR'd contract text" in sent_content[1]["text"]
+    assert sent_content[2] == {
+        "type": "input_image",
+        "image_url": "data:image/png;base64,AAAA",
+        "detail": "high",
+    }
+
+
+def test_file_upload_runs_self_correction_pass(client, monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "process_upload",
+        MagicMock(return_value=("OCR text", ["data:image/png;base64,AAAA"])),
+    )
+
+    draft = main.AnalysisResult(score=90, summary="draft", findings=[])
+    corrected = main.AnalysisResult(score=30, summary="corrected", findings=[])
+    parse_mock = MagicMock(
+        side_effect=[MagicMock(output_parsed=draft), MagicMock(output_parsed=corrected)]
+    )
+    monkeypatch.setattr(main.client.responses, "parse", parse_mock)
+
+    response = client.post(
+        "/api/analyze-contract",
+        data={"propertyType": "hdb"},
+        files={"file": ("contract.pdf", b"%PDF-1.4 fake", "application/pdf")},
+        headers=AUTH_HEADERS,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["score"] == 30  # the corrected result, not the draft
+    assert parse_mock.call_count == 2
+    second_call_content = parse_mock.call_args_list[1].kwargs["input"][0]["content"]
+    assert '"score":90' in second_call_content[-2]["text"]  # draft JSON was included
+    assert second_call_content[-1]["text"] == main.SELF_CORRECTION_PROMPT
+
+
+def test_text_only_request_skips_self_correction_pass(client, monkeypatch):
+    fake_result = main.AnalysisResult(score=80, summary="Looks fine.", findings=[])
+    parse_mock = MagicMock(return_value=MagicMock(output_parsed=fake_result))
+    monkeypatch.setattr(main.client.responses, "parse", parse_mock)
+
+    response = client.post(
+        "/api/analyze-contract",
+        data={"propertyType": "hdb", "contractText": "some contract text"},
+        headers=AUTH_HEADERS,
+    )
+
+    assert response.status_code == 200
+    assert parse_mock.call_count == 1  # no self-correction pass for pasted text
+
+
+def test_returns_422_when_ocr_extraction_fails(client, monkeypatch):
+    monkeypatch.setattr(main, "process_upload", MagicMock(side_effect=ValueError("bad file")))
+
+    response = client.post(
+        "/api/analyze-contract",
+        data={"propertyType": "hdb"},
+        files={"file": ("contract.pdf", b"%PDF-1.4 fake", "application/pdf")},
+        headers=AUTH_HEADERS,
+    )
+
+    assert response.status_code == 422
 
 
 def test_rate_limit_blocks_excess_requests(monkeypatch):
