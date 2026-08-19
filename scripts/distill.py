@@ -13,7 +13,6 @@ Usage:
 
 import re
 import sys
-import json
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -111,9 +110,6 @@ def parse_markdown(file_path: Path) -> Tuple[str, List[Dict]]:
 
     template_type = 'hdb' if 'HDB' in content else 'private'
     signals = []
-
-    # Split content into sections
-    is_high_risk = 'High-Risk' in content
 
     # Find all bullet items that contain ⚠️ Rationale:
     # Pattern: "- trigger text" followed by whitespace line and rationale block
@@ -263,7 +259,7 @@ def generate_yaml_output(template_type: str, signals: List[Dict]) -> str:
             lines.append('')
             lines.append('user_guidance:')
             lines.append('  - id: sct_non_excludable')
-            lines.append('    text: "Singapore\'s Small Claims Tribunal (max SGD 20,000) cannot be excluded by contract — mandatory protection under law."')
+            lines.append('    text: "Singapore\'s Small Claims Tribunal (max SGD 20,000) cannot be excluded by contract — mandatory protection under law."')  # noqa: E501 — YAML 출력 문자열. 쪼개면 생성물이 바뀐다
             lines.append(f'    scope: [{signal["id"]}]')
             break
 
@@ -315,7 +311,7 @@ def main():
         print(f'   Extracted {len(signals)} risk signals with rationales')
 
     # Print summary
-    print(f'\n📊 Token count summary:')
+    print('\n📊 Token count summary:')
     print(f'   Source files: ~{total_source_tokens:,} tokens')
     print(f'   Distilled YAML: ~{total_distilled_tokens:,} tokens')
     compression_ratio = (1 - total_distilled_tokens / total_source_tokens) * 100 if total_source_tokens > 0 else 0

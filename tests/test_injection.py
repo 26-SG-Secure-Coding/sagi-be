@@ -3,10 +3,10 @@
 Two kinds of test live here, and they answer different questions.
 
 Structural tests mock the model response. They run without an API key, cost
-nothing, and are deterministic, so `pytest tests/` is safe to run at any point.
-They ask "does an attack have a path into the result at all?" — a question about
-our code, not about the model's mood on a given day. There is no CI pipeline on
-this project, so running them is a habit rather than something enforced.
+nothing, and are deterministic, so CI runs them on every pull request. They ask
+"does an attack have a path into the result at all?" — a question about our code,
+not about the model's mood on a given day. That is what makes them worth gating
+on: a merge that drops one of the defences fails here rather than in the demo.
 
 Live tests call the real model and are skipped unless OPENAI_API_KEY is set.
 They ask "how does the model actually behave against these payloads?" Useful as
@@ -25,10 +25,10 @@ themselves.
 import importlib
 import os
 import re
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock
 
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-dummy")
 os.environ.setdefault("API_TOKEN", "test-token")
