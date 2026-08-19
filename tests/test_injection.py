@@ -17,9 +17,8 @@ Live tests cost roughly thirty model calls per full run. Leave OPENAI_API_KEY ou
 of the shell unless that is what you meant to spend; without it they skip and the
 structural tests still run.
 
-Note that only OPENAI_API_KEY belongs in the shell. Exporting API_TOKEN as well
-makes every request 401, because these tests send the "test-token" value they set
-themselves.
+Only OPENAI_API_KEY belongs in the shell. The tests set GOOGLE_CLIENT_ID
+themselves and stub the token check, so a real one is neither needed nor used.
 """
 
 import importlib

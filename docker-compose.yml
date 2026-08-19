@@ -2,8 +2,8 @@
 #   1) sagi-be 와 sagi-fe 를 같은 폴더 아래에 나란히 클론한다 (둘 다 integration 브랜치).
 #      두 폴더가 형제 관계여야 한다 — frontend 빌드가 ../sagi-fe 를 참조한다.
 #   2) 이 폴더에서: cp .env.example .env 후 .env 를 채운다.
-#      OPENAI_API_KEY 는 각자 발급받아 넣고, API_TOKEN 은 아무 문자열이나 정해서
-#      아래 VITE_API_TOKEN 과 같은 값으로 맞춘다 (프론트가 이 토큰으로 인증한다).
+#      OPENAI_API_KEY 와 GOOGLE_CLIENT_ID 두 개가 필요하다. 클라이언트 ID 는 아래에서
+#      프론트 빌드로도 전달되므로, .env 한 곳에만 적으면 양쪽이 같은 값을 쓴다.
 #   3) docker compose up --build
 #   4) 브라우저에서 http://localhost:5173
 services:
@@ -17,8 +17,9 @@ services:
     build:
       context: ../sagi-fe
       args:
-        # 프론트는 빌드 시점에 토큰이 박히므로 build arg 로 넘긴다. 백엔드의 API_TOKEN 과 같아야 한다.
-        VITE_API_TOKEN: ${API_TOKEN:-}
+        # 클라이언트 ID 는 빌드 시점에 번들에 박히므로 build arg 로 넘긴다. 백엔드가 검증할
+        # 토큰과 같은 클라이언트여야 하므로 .env 의 GOOGLE_CLIENT_ID 를 그대로 쓴다.
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       - backend
     ports:
