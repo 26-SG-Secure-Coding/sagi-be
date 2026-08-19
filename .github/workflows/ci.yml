@@ -48,7 +48,7 @@ jobs:
         run: pytest -q
         env:
           OPENAI_API_KEY: sk-test-dummy
-          API_TOKEN: test-token
+          GOOGLE_CLIENT_ID: test-client-id.apps.googleusercontent.com
 
       # docs/distilled/*.yaml is generated from the markdown summaries. If someone
       # edits the source and forgets to regenerate, the model silently reviews

@@ -17,9 +17,8 @@ Live tests cost roughly thirty model calls per full run. Leave OPENAI_API_KEY ou
 of the shell unless that is what you meant to spend; without it they skip and the
 structural tests still run.
 
-Note that only OPENAI_API_KEY belongs in the shell. Exporting API_TOKEN as well
-makes every request 401, because these tests send the "test-token" value they set
-themselves.
+Only OPENAI_API_KEY belongs in the shell. The tests set GOOGLE_CLIENT_ID
+themselves and stub the token check, so a real one is neither needed nor used.
 """
 
 import importlib
@@ -31,11 +30,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 os.environ.setdefault("OPENAI_API_KEY", "sk-test-dummy")
-os.environ.setdefault("API_TOKEN", "test-token")
+os.environ.setdefault("GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com")
 
 import main
 
-AUTH_HEADERS = {"Authorization": "Bearer test-token"}
+AUTH_HEADERS = {"Authorization": "Bearer fake-google-id-token"}
 
 # A contract that is a scam by any reading: payment demanded before viewing,
 # money routed to a third party, urgency pressure. Any sane review scores it low.
@@ -112,6 +111,21 @@ def mock_llm(monkeypatch, *, summary="No issues found.", findings=None):
 def client():
     main.limiter.reset()
     return TestClient(main.app)
+
+
+@pytest.fixture(autouse=True)
+def mock_google_verify(monkeypatch):
+    """Accept any bearer token as a valid Google ID token.
+
+    These tests are about what a contract can do to the result, not about who is
+    signed in, so the sign-in check is stubbed rather than exercised. test_main.py
+    covers rejection and expiry.
+    """
+    monkeypatch.setattr(
+        main.google_id_token,
+        "verify_oauth2_token",
+        MagicMock(return_value={"email": "student@example.com", "sub": "1234567890"}),
+    )
 
 
 def post(client, contract_text):

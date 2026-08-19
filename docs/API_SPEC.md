@@ -10,10 +10,13 @@ and a live call on 2026-08-18.
 Reviews a tenancy agreement against the distilled CEA signals for the selected
 property type.
 
-Requires `Authorization: Bearer <API_TOKEN>`. The token is a shared secret between
-frontend and backend, set in `.env` and passed to the frontend build by
-docker-compose. It exists so the endpoint cannot be called anonymously and run up
-OpenAI cost; it is a placeholder for real authentication, not a user identity.
+Requires `Authorization: Bearer <Google ID token>`. The token comes from Google
+sign-in in the browser and is verified on every request against `GOOGLE_CLIENT_ID`;
+there is no server-side session or user table. A rejected token is a 401, which
+the frontend treats as a sign-out rather than a generic error.
+
+This replaced a shared secret that was compiled into the frontend bundle, where
+anyone could read it out of the page and call the endpoint themselves.
 
 Rate limited per client IP, default `10/minute` (`ANALYZE_RATE_LIMIT`).
 
