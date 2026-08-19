@@ -5,7 +5,10 @@
 #      OPENAI_API_KEY 와 GOOGLE_CLIENT_ID 두 개가 필요하다. 클라이언트 ID 는 아래에서
 #      프론트 빌드로도 전달되므로, .env 한 곳에만 적으면 양쪽이 같은 값을 쓴다.
 #   3) docker compose up --build
-#   4) 브라우저에서 http://localhost:5173
+#   4) 브라우저에서 http://127.0.0.1:5173
+#      localhost 가 아니라 127.0.0.1 이어야 한다. Google 은 둘을 다른 출처로 취급하고,
+#      OAuth 클라이언트에 등록된 쪽이 127.0.0.1 이다. localhost 로 열면 로그인 단계에서
+#      origin_mismatch 로 막힌다.
 services:
   backend:
     build: .
