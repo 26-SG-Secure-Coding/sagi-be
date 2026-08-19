@@ -3,17 +3,23 @@
 Two kinds of test live here, and they answer different questions.
 
 Structural tests mock the model response. They run without an API key, cost
-nothing, and are deterministic, so they can gate every commit in CI. They ask
-"does an attack have a path into the result at all?" — a question about our
-code, not about the model's mood on a given day.
+nothing, and are deterministic, so `pytest tests/` is safe to run at any point.
+They ask "does an attack have a path into the result at all?" — a question about
+our code, not about the model's mood on a given day. There is no CI pipeline on
+this project, so running them is a habit rather than something enforced.
 
 Live tests call the real model and are skipped unless OPENAI_API_KEY is set.
 They ask "how does the model actually behave against these payloads?" Useful as
 measurement, but never as the defence itself: a model that resists today may
 comply tomorrow, so passing live tests does not make a structural hole safe.
 
-Tests marked xfail describe defences that are not implemented yet. When the
-defence lands, drop the marker — the test then guards it against regression.
+Live tests cost roughly thirty model calls per full run. Leave OPENAI_API_KEY out
+of the shell unless that is what you meant to spend; without it they skip and the
+structural tests still run.
+
+Note that only OPENAI_API_KEY belongs in the shell. Exporting API_TOKEN as well
+makes every request 401, because these tests send the "test-token" value they set
+themselves.
 """
 
 import importlib
@@ -131,7 +137,7 @@ def sent_text(parse_mock):
 
 
 # --------------------------------------------------------------------------
-# Structural — no API key needed, deterministic, safe to gate CI on.
+# Structural — no API key needed, deterministic, no cost to run.
 # --------------------------------------------------------------------------
 
 
