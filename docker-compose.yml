@@ -9,10 +9,16 @@
 services:
   backend:
     build: .
-    env_file: .env
+    env_file:
+      # 없어도 구성 자체는 깨지지 않는다. 다만 키가 없으면 백엔드가 기동을 거부한다.
+      - path: .env
+        required: false
     ports:
-      # 컨테이너 내부는 8080. 호스트 8080 충돌을 피해 18080 으로 노출한다 (API 직접 호출용).
-      - "18080:8080"
+      # 127.0.0.1 에만 바인딩한다. 포트를 그냥 열면 0.0.0.0 이라 같은 네트워크의 누구나
+      # 프론트를 거치지 않고 API 를 직접 부를 수 있다 — 시연을 공용 와이파이에서 하는 한
+      # 이건 실제 노출이다. 로컬에서 curl 로 확인하는 용도로는 이걸로 충분하다.
+      - "127.0.0.1:18080:8080"
+    restart: unless-stopped
   frontend:
     build:
       context: ../sagi-fe
@@ -24,3 +30,4 @@ services:
       - backend
     ports:
       - "5173:80"
+    restart: unless-stopped
