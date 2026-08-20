@@ -15,7 +15,7 @@ The user selects HDB or Private, pastes the contract text, and receives a struct
 1. Select `HDB`.
 2. Paste a sample risky HDB tenancy agreement.
 3. Click analyze.
-4. Show risk score, risk level, missing clauses, and high-risk findings.
+4. Show the risk score and the high-risk findings, each with the sentence it came from.
 5. Highlight concrete actions: verify landlord identity, check HDB approval, confirm payment recipient, and clarify deposit refund terms.
 6. Repeat briefly with `PRIVATE` if time allows.
 
@@ -26,6 +26,9 @@ It gives tenants an early warning before signing or paying money.
 
 ## MVP Limitation
 
-The first MVP uses pasted contract text.
-PDF upload and OCR can be added after the core AI review flow works.
+Agent lookup and the pre-payment checklist are out of scope. The home page links to the
+CEA Public Register instead, where a tenant can check the agent's phone number — the
+check CEA recommends, and one that works before a contract exists.
+
+PDF and photo upload are accepted, but that path is the least tested part of the system.
 

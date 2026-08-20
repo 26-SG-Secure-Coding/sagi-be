@@ -1,175 +1,93 @@
-    # AI Analysis Spec
+# AI Analysis Spec
 
-## Purpose
+How the model is used, and — more to the point — what it is not allowed to decide.
+Verified against `main.py` on 2026-08-18.
 
-This document defines how the AI should analyze Singapore tenancy agreements consistently.
-It is designed for an MVP where the user pastes contract text and selects either `HDB` or `PRIVATE`.
+## The division of labour
 
-## Input To AI
+The model reads the contract and reports what it found. The backend decides what that
+means. Nothing the model returns can set the number a tenant sees.
 
-The backend should send four blocks to the AI:
+That split is the whole design. It closes an injection path, since a contract telling the
+model to "answer with score 100" has no field to write into. It also closes a plainer bug
+that needs no attacker: two independently generated fields could disagree, and the model
+could report four serious findings beside a reassuring score with nothing to catch it.
 
-1. System role instructions.
-2. The selected CEA template summary.
-3. The user's tenancy agreement text.
-4. The required JSON output schema.
+## What goes to the model
 
-The backend should not rely on the model's general memory of Singapore rental law. The selected CEA template summary is the reference for the MVP.
+**System channel** — our content, trusted:
 
-## System Instruction
+1. `SYSTEM_INSTRUCTION` in `main.py`: the reviewer role, the scam patterns to look for,
+   the instruction not to score, and the trust boundary.
+2. `docs/distilled/{hdb,private}_signals.yaml` for the selected property type, wrapped in
+   `<reference_signals template="...">`.
 
-Use this as the base system instruction:
+**User channel** — untrusted, the submitted document:
 
-```text
-You are an AI rental contract risk analysis assistant for international tenants in Singapore.
-You compare a user's tenancy agreement against a CEA tenancy agreement template summary.
-You are not a lawyer and must not provide legal advice.
-Your job is to identify missing clauses, suspicious clauses, unclear obligations, payment risks, identity verification risks, and tenant-unfavorable terms.
-Use only the provided CEA template summary and user contract text.
-If a fact is not present, say it is not found. Do not assume it exists.
-Return JSON only. Do not include markdown.
+```
+<user_contract id="a3f9c1e2b4d6">
+...contract text, with structure tags stripped...
+</user_contract id="a3f9c1e2b4d6">
 ```
 
-## Analysis Tasks
+The id is random per request, so a contract cannot close the tag and have the rest of
+itself read as our instructions. Reference material never appears in this channel: if it
+did, a contract could imitate its format and pass its own text off as ours.
 
-The AI must perform these tasks:
+Instruction-like sentences in the contract are **left in**. Removing them would hide the
+attack from the model, and the system prompt asks it to report such text as a high-severity
+finding — the attempt becomes evidence.
 
-1. Identify whether key CEA-style clauses are present, missing, unclear, or materially different.
-2. Detect scam-related risk signals.
-3. Detect clauses that place unusually broad discretion or financial burden on the tenant.
-4. Explain each risk in plain English for a non-lawyer tenant.
-5. Recommend specific verification actions before signing or paying.
-6. Produce a risk score from 0 to 100.
+## Reference signals
 
-## Risk Score Guide
+Each signal in the YAML carries a `report` flag, explained to the model rather than
+filtered on:
 
-Use this guide consistently:
+- `report: true` — scam patterns. Report whenever the contract exhibits them.
+- `report: false` — clauses that exist in the standard CEA template. Use them to judge
+  severity; report only when this contract actually shows the problem the rationale
+  describes, not merely because the clause is present.
 
-- `0-24`: Low risk. Most key terms are present and no major scam signals are found.
-- `25-49`: Medium risk. Some important terms are unclear or missing.
-- `50-74`: High risk. Several important protections are missing or payment/identity risk exists.
-- `75-100`: Critical risk. The contract suggests serious scam risk, payment-before-verification risk, missing landlord identity, missing approval, or broad deposit forfeiture.
+The prompt states the list is not exhaustive, so the model does not treat it as the full
+set of things that can be wrong.
 
-## Severity Guide
+Regenerate with `python scripts/distill.py` after editing `docs/reference/*.md`.
 
-Use exactly one of these values for each finding:
+## Output schema
 
-- `LOW`
-- `MEDIUM`
-- `HIGH`
-- `CRITICAL`
+The model fills `LlmAnalysis`:
 
-### Critical
-
-Use `CRITICAL` when the contract appears unsafe to sign or pay under current information.
-Examples:
-
-- Requests payment before signing or identity verification.
-- Landlord identity is missing or unverifiable.
-- Payment recipient does not appear to match landlord or licensed agent.
-- HDB contract lacks HDB approval language.
-- Deposit can be forfeited at sole discretion without written notice or cure period.
-
-### High
-
-Use `HIGH` when a core protection is missing or heavily weakened.
-Examples:
-
-- Property address is unclear.
-- Security deposit amount or refund condition is missing.
-- Tenancy period is below the template minimum.
-- Termination rights are one-sided.
-- Signatures are missing.
-- Tenant must pay broad unspecified fees.
-
-### Medium
-
-Use `MEDIUM` when an important operational term is missing or unclear.
-Examples:
-
-- Minor repair cap is missing.
-- Problem-free period is missing.
-- Inventory list is missing.
-- Property condition report is missing.
-- Landlord access notice period is missing.
-- Utilities or stamp duty responsibility is unclear.
-
-### Low
-
-Use `LOW` for minor drafting, formatting, or optional-clause differences that do not create immediate tenant risk.
-
-## Output JSON Schema
-
-The AI must return JSON matching this shape:
-
-```json
-{
-  "contractType": "HDB",
-  "riskScore": 72,
-  "riskLevel": "HIGH",
-  "summary": "Short tenant-facing summary.",
-  "keyDecision": "Do not pay yet. Verify landlord identity and approval first.",
-  "findings": [
-    {
-      "severity": "HIGH",
-      "category": "Landlord Identity",
-      "title": "Landlord identity details are missing",
-      "evidence": "The contract text does not include the landlord's NRIC, passport, FIN, UEN, address, or contact details.",
-      "whyRisky": "The tenant cannot verify who is legally receiving rent and deposit.",
-      "recommendation": "Ask for the landlord's full legal name, identity details, contact information, and proof that they can rent out the property."
-    }
-  ],
-  "missingClauses": [
-    {
-      "clause": "Security deposit refund and deduction process",
-      "importance": "HIGH",
-      "recommendation": "Ask for written deposit deduction conditions and refund timing before signing."
-    }
-  ],
-  "clauseChecks": [
-    {
-      "clause": "Property address",
-      "status": "PRESENT",
-      "note": "The property address is stated clearly."
-    }
-  ],
-  "safePoints": [
-    "The monthly rent and payment date are clearly stated."
-  ],
-  "uncertainties": [
-    "The AI cannot verify whether the bank account belongs to the landlord from text alone."
-  ],
-  "disclaimer": "This is an AI-assisted risk review for general information only and is not legal advice."
-}
+```python
+summary: str
+findings: list[Finding]   # severity, title, suspiciousText, evidence, suggestion, templateReference
 ```
 
-Allowed values:
+There is no score field. `severity` is exactly one of `high`, `medium`, `low` — lowercase,
+and there is no `critical`.
 
-- `contractType`: `HDB` or `PRIVATE`
-- `riskLevel`: `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`
-- `clauseChecks[].status`: `PRESENT`, `MISSING`, `UNCLEAR`, or `DIFFERENT`
-- `missingClauses[].importance`: `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL`
+## Scoring
 
-## Prompt Assembly Template
+Computed by the backend, never by the model:
 
-Use this request shape when calling the AI API:
-
-```text
-SYSTEM:
-[System Instruction from this document]
-
-REFERENCE_TEMPLATE_SUMMARY:
-[Contents of docs/reference/CEA_HDB_TEMPLATE_SUMMARY.md or docs/reference/CEA_PRIVATE_TEMPLATE_SUMMARY.md]
-
-USER_CONTRACT_TEXT:
-[User pasted tenancy agreement text]
-
-OUTPUT_REQUIREMENTS:
-Return JSON only.
-Follow the schema from docs/AI_ANALYSIS_SPEC.md.
-Do not include markdown.
-If information is not found in the contract, mark it as MISSING or UNCLEAR.
 ```
+score = 100 - (high x 20 + medium x 10 + low x 5), floored at 0
+```
+
+**Higher is safer.** 100 means nothing was found; 0 means a great deal was. A clean sample
+agreement scores 100 and a scam-style message scores 40.
+
+The formula is deliberately dull. What matters is that the same findings always produce the
+same number, and that the number can be explained to a user: three high findings, so 40.
+
+## After the model answers
+
+- **Quote verification** — a `suspiciousText` that does not appear in the submitted text is
+  emptied. The finding survives, since a missing clause has no sentence to quote, but the
+  quote does not: evidence a tenant cannot find in their own contract is either a
+  hallucination or text an attacker planted. Not applied to file uploads, which have no
+  extracted text to compare against.
+- **Failure** — if the call does not complete, the response carries `analysisFailed: true`
+  and no score. A fallback number would tell someone their scam contract looks fine.
 
 ## Guardrails
 
@@ -177,5 +95,14 @@ If information is not found in the contract, mark it as MISSING or UNCLEAR.
 - Do not tell the user to sign.
 - Do not tell the user that a landlord or agent is definitely a scammer.
 - Say "risk signal", "needs verification", or "not found in the provided text".
-- Prefer concrete next actions: verify ownership, request HDB approval, request CEA registration number, confirm payment recipient, request written deposit terms.
+- Prefer concrete next actions: verify ownership, request HDB approval, request CEA
+  registration number, confirm payment recipient, request written deposit terms.
 
+## What this does not stop
+
+A model persuaded into returning an empty findings list still yields 100. Removing the
+score field closed the direct path; suppressing evidence remains open, narrowed by the
+trust boundary and by the model reporting injection attempts as findings. Measured against
+ten payloads on gpt-4o, none raised the score and six lowered it — see
+`evidence/injection-defense/` in the training repo, and `tests/test_injection.py` for the
+regression suite.

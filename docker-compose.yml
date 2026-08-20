@@ -1,0 +1,36 @@
+# 한 번에 띄우기:
+#   1) sagi-be 와 sagi-fe 를 같은 폴더 아래에 나란히 클론한다 (둘 다 integration 브랜치).
+#      두 폴더가 형제 관계여야 한다 — frontend 빌드가 ../sagi-fe 를 참조한다.
+#   2) 이 폴더에서: cp .env.example .env 후 .env 를 채운다.
+#      OPENAI_API_KEY 와 GOOGLE_CLIENT_ID 두 개가 필요하다. 클라이언트 ID 는 아래에서
+#      프론트 빌드로도 전달되므로, .env 한 곳에만 적으면 양쪽이 같은 값을 쓴다.
+#   3) docker compose up --build
+#   4) 브라우저에서 http://127.0.0.1:5173
+#      localhost 가 아니라 127.0.0.1 이어야 한다. Google 은 둘을 다른 출처로 취급하고,
+#      OAuth 클라이언트에 등록된 쪽이 127.0.0.1 이다. localhost 로 열면 로그인 단계에서
+#      origin_mismatch 로 막힌다.
+services:
+  backend:
+    build: .
+    env_file:
+      # 없어도 구성 자체는 깨지지 않는다. 다만 키가 없으면 백엔드가 기동을 거부한다.
+      - path: .env
+        required: false
+    ports:
+      # 127.0.0.1 에만 바인딩한다. 포트를 그냥 열면 0.0.0.0 이라 같은 네트워크의 누구나
+      # 프론트를 거치지 않고 API 를 직접 부를 수 있다 — 시연을 공용 와이파이에서 하는 한
+      # 이건 실제 노출이다. 로컬에서 curl 로 확인하는 용도로는 이걸로 충분하다.
+      - "127.0.0.1:18080:8080"
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ../sagi-fe
+      args:
+        # 클라이언트 ID 는 빌드 시점에 번들에 박히므로 build arg 로 넘긴다. 백엔드가 검증할
+        # 토큰과 같은 클라이언트여야 하므로 .env 의 GOOGLE_CLIENT_ID 를 그대로 쓴다.
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    restart: unless-stopped

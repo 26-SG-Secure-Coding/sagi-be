@@ -1,0 +1,33 @@
+[tool.ruff]
+target-version = "py312"
+# The code was written to about 100 columns and no formatter runs here, so a
+# narrower limit would flag 57 lines that nothing is going to fix automatically.
+line-length = 120
+
+[tool.ruff.lint]
+# Stated explicitly rather than left to the default, which changes between ruff
+# releases — CI installed a newer ruff than the one used locally and reported 15
+# findings on code that had just passed.
+select = [
+    "E", # pycodestyle errors
+    "F", # pyflakes — unused imports, undefined names
+    "I", # import sorting
+    "B", # flake8-bugbear — likely bugs
+]
+ignore = [
+    # `Depends(...)` and `Form(...)` in argument defaults is how FastAPI declares
+    # dependencies and form fields. The rule is right in general and wrong here.
+    "B008",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test modules set OPENAI_API_KEY and API_TOKEN before importing main, because
+# main builds its client at import time. The imports cannot be sorted above that.
+"tests/*" = ["E402"]
+
+[tool.pytest.ini_options]
+# The test modules do `import main`, and main.py sits at the repo root rather than
+# in a package. `python -m pytest` puts the working directory on sys.path and the
+# `pytest` executable does not, so the suite passed locally and failed in CI on
+# the same code. Stating the path makes the two agree however pytest is invoked.
+pythonpath = ["."]

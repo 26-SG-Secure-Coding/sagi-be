@@ -25,7 +25,8 @@ Acceptance criteria:
 
 - User can paste contract text.
 - Empty text is rejected.
-- The UI explains that PDF upload is not required for the MVP.
+- A PDF or photo can be uploaded instead of pasting. Quote verification does not
+  apply on that path, since there is no extracted text to check the quote against.
 
 ### US-3: AI Risk Review
 
@@ -33,9 +34,11 @@ As a tenant, I want the system to compare my contract against the selected CEA t
 
 Acceptance criteria:
 
-- The system returns risk score and risk level.
+- The system returns a risk score, computed by the backend from the findings rather
+  than reported by the model.
 - The system lists findings with severity.
-- The system lists missing or unclear clauses.
+- Each finding quotes the sentence it came from, and the quote is checked against the
+  submitted text.
 - The system gives concrete verification actions.
 
 ### US-4: Understand Before Paying
@@ -44,7 +47,8 @@ As a tenant, I want a clear recommendation before I pay deposit or rent, so that
 
 Acceptance criteria:
 
-- The result includes a `keyDecision`.
 - The result highlights landlord identity, payment recipient, approval, and deposit risks.
 - The result avoids claiming that it is legal advice.
+- When the model call fails, the result says so and carries no score, rather than
+  showing a number the system did not arrive at.
 
